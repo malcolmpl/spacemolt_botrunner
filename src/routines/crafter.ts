@@ -646,7 +646,22 @@ export const crafterRoutine: Routine = async function* (ctx: RoutineContext) {
         }
 
         const remaining = needed - crafted;
-        const batchSize = Math.min(remaining, 10);
+
+        // Calculate batchSize based on what's actually in cargo after withdrawals —
+        // storage may have had less than 10 crafts worth of materials.
+        const craftsByMaterials = recipe.components.length > 0
+          ? Math.min(...recipe.components.map(c => Math.floor(countInCargo(ctx, c.item_id) / c.quantity)))
+          : remaining;
+
+        if (craftsByMaterials <= 0) {
+          const firstShort = recipe.components.find(c => countInCargo(ctx, c.item_id) < c.quantity);
+          if (firstShort) {
+            missingSummary.push(`${recipe.name} (${firstShort.quantity}x ${firstShort.name || firstShort.item_id})`);
+          }
+          break;
+        }
+
+        const batchSize = Math.min(remaining, 10, craftsByMaterials);
 
         yield `craft_${recipeId}`;
         const craftResp = await bot.exec("craft", { recipe_id: recipeId, count: batchSize });
@@ -656,12 +671,11 @@ export const crafterRoutine: Routine = async function* (ctx: RoutineContext) {
           if (msg.includes("skill")) {
             hitSkillBlock = true;
           } else if (msg.includes("material") || msg.includes("component") || msg.includes("insufficient")) {
-            missingSummary.push(`${recipe.name} (no materials)`);
-            // Diagnostic: log what the local recipe expects vs what's actually in cargo
             const componentList = recipe.components.map(c => {
               const inCargo = countInCargo(ctx, c.item_id);
-              return `${c.item_id}(need ${c.quantity}, have ${inCargo})`;
+              return `${c.item_id}(need ${c.quantity * batchSize}, have ${inCargo})`;
             }).join(", ");
+            missingSummary.push(`${recipe.name} (no materials)`);
             ctx.log("error", `${recipe.name} components mismatch — local recipe: [${componentList}]`);
           } else {
             ctx.log("error", `Craft ${recipe.name}: ${craftResp.error.message}`);
