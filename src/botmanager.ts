@@ -11,6 +11,7 @@ import { traderRoutine } from "./routines/trader.js";
 import { gasHarvesterRoutine } from "./routines/gas_harvester.js";
 import { iceHarvesterRoutine } from "./routines/ice_harvester.js";
 import { salvagerRoutine } from "./routines/salvager.js";
+import { scrapperRoutine } from "./routines/scrapper.js";
 import { hunterRoutine } from "./routines/hunter.js";
 import { factionTraderRoutine } from "./routines/faction_trader.js";
 import { cleanupRoutine } from "./routines/cleanup.js";
@@ -37,6 +38,7 @@ const ROUTINES: Record<string, { name: string; fn: Routine }> = {
   gas_harvester: { name: "GasHarvester", fn: gasHarvesterRoutine },
   ice_harvester: { name: "IceHarvester", fn: iceHarvesterRoutine },
   salvager: { name: "Salvager", fn: salvagerRoutine },
+  scrapper: { name: "Scrapper", fn: scrapperRoutine },
   hunter: { name: "Hunter", fn: hunterRoutine },
   faction_trader: { name: "FactionTrader", fn: factionTraderRoutine },
   cleanup: { name: "Cleanup", fn: cleanupRoutine },
