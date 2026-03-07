@@ -823,6 +823,29 @@ class MapStore {
         if (id && name) nameById.set(id, name);
       }
 
+      // Repair system keys corrupted by ID migrations: a one-time migration script
+      // replaced dict keys recursively, so system keys like "sol" may have been
+      // renamed to POI IDs like "sol_star". For each API system, find any stored
+      // entries with the same name but a wrong key and remove them. If the correct
+      // key doesn't exist yet, move the data there first (preserving accumulated
+      // ores, pirates, wrecks etc.). If the correct key already exists, just delete
+      // the stale wrong-key entry — bots will keep updating the correct one.
+      for (const sys of systems) {
+        const correctId = sys.id as string;
+        const name = (sys.name as string)?.toLowerCase() || "";
+        if (!correctId || !name) continue;
+
+        for (const [key, stored] of Object.entries(this.data.systems)) {
+          if (key === correctId || stored.name?.toLowerCase() !== name) continue;
+          if (!this.data.systems[correctId]) {
+            stored.id = correctId;
+            this.data.systems[correctId] = stored;
+          }
+          delete this.data.systems[key];
+          this.scheduleSave();
+        }
+      }
+
       let seeded = 0;
       let known = 0;
 

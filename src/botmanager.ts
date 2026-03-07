@@ -430,17 +430,7 @@ async function main(): Promise<void> {
 
   discoverBots();
 
-  // Seed galaxy map from public API so pathfinding works from first run
-  server.logSystem("Seeding galaxy map from /api/map...");
-  mapStore.seedFromMapAPI().then(({ seeded, known, failed }) => {
-    if (failed) {
-      server.logSystem("Galaxy map seed failed — will rely on exploration data");
-    } else {
-      server.logSystem(`Galaxy map seeded: ${seeded} new system(s), ${known} already known`);
-    }
-  }).catch(() => {
-    server.logSystem("Galaxy map seed failed — will rely on exploration data");
-  });
+  let mapSeeded = false;
 
   if (bots.size > 0) {
     const assignments = server.getBotAssignments();
@@ -456,6 +446,20 @@ async function main(): Promise<void> {
         bot.login().then(async (ok) => {
           refreshStatusTable();
           if (!ok) return;
+          // Seed galaxy map once on first successful bot login
+          if (!mapSeeded) {
+            mapSeeded = true;
+            server.logSystem("Seeding galaxy map from /api/map...");
+            mapStore.seedFromMapAPI().then(({ seeded, known, failed }) => {
+              if (failed) {
+                server.logSystem("Galaxy map seed failed — will rely on exploration data");
+              } else {
+                server.logSystem(`Galaxy map seeded: ${seeded} new system(s), ${known} already known`);
+              }
+            }).catch(() => {
+              server.logSystem("Galaxy map seed failed — will rely on exploration data");
+            });
+          }
           // Fetch catalog data if stale (first logged-in bot triggers it)
           if (catalogStore.isStale()) {
             try {
@@ -493,15 +497,6 @@ async function main(): Promise<void> {
     refreshStatusTable();
   }, 2000));
 
-  // Periodic live refresh (hit API for all logged-in bots)
-  intervals.push(setInterval(async () => {
-    for (const [, bot] of bots) {
-      if (bot.api.getSession()) {
-        await bot.refreshStatus().catch(() => {});
-      }
-    }
-    refreshStatusTable();
-  }, 30000));
 
   // Periodic map data push (every 15s so dashboard stays current)
   intervals.push(setInterval(() => {
