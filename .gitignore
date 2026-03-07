@@ -5,3 +5,6 @@ commander
 *.log
 .env
 .env.local
+.dual-graph/
+data/
+.claude/
