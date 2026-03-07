@@ -2918,13 +2918,26 @@ function renderManualControls() {
 
   // All known systems for auto-route jump
   const currentSys = bot.system || '';
+  const botHomeSystem = (settings[bot.username] || {}).homeSystem
+    || (settings[bot.routine] || {}).homeSystem
+    || (settings.general || {}).factionStorageSystem
+    || '';
   const jumpOpts = knownSystems.length > 0
-    ? knownSystems
-        .filter(s => s.id !== currentSys)
-        .map(s => {
+    ? (() => {
+        // Exclude current system, but always keep home system in list
+        const filtered = knownSystems.filter(s => s.id !== currentSys || s.id === botHomeSystem);
+        // Sort alphabetically by name
+        filtered.sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
+        // Pin home system first (only if bot is not already there)
+        const homeEntry = botHomeSystem ? filtered.find(s => s.id === botHomeSystem) : null;
+        const ordered = homeEntry
+          ? [homeEntry, ...filtered.filter(s => s.id !== botHomeSystem)]
+          : filtered;
+        return ordered.map(s => {
           const label = s.name ? `${s.name} (${s.id})` : s.id;
           return `<option value="${esc(s.id)}">${esc(label)}</option>`;
-        }).join('')
+        }).join('');
+      })()
     : '<option value="">No systems mapped</option>';
 
   // Build sell/deposit item options from cargo
@@ -8829,8 +8842,14 @@ function findSystemByBaseName(baseName) {
   const lower = baseName.toLowerCase();
   for (const [sysId, sys] of Object.entries(mapData)) {
     for (const poi of (sys.pois || [])) {
-      const poiName = (poi.name || poi.id || '').toLowerCase();
-      if (poiName === lower) return { systemId: sysId, systemName: sys.name || sysId, poiId: poi.id, poiName: poi.name || poi.id };
+      if (
+        (poi.name || '').toLowerCase() === lower ||
+        (poi.id || '').toLowerCase() === lower ||
+        (poi.base_id || '').toLowerCase() === lower ||
+        (poi.base_name || '').toLowerCase() === lower
+      ) {
+        return { systemId: sysId, systemName: sys.name || sysId, poiId: poi.id, poiName: poi.name || poi.id };
+      }
     }
     // Also match system name itself
     if ((sys.name || '').toLowerCase() === lower || sysId.toLowerCase() === lower) {
